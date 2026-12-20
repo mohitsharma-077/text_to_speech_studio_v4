@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text-to-Speech Studio | Neural Voice Converter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Cursor-following ambient spotlight -->
+    <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+    <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+    <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+    <div class="bg-orb bg-orb-3" aria-hidden="true"></div>
+
+    <main class="container">
+        <header class="hero">
+            <div class="welcome-pill hover-glow">
+                <span class="pulse-dot"></span>
+                <span>Welcome! Neural Text-to-Speech Engine Ready</span>
+            </div>
+            <h1>Text-to-Speech <span class="gradient-text">Studio</span></h1>
+            <p class="subtitle">
+                Transform text into lifelike speech across global English accents and Hindi—with
+                custom voice gender, speed, pitch control, and instant MP3 download.
+            </p>
+        </header>
+
+        <section class="glass-card spotlight-surface" id="glassCard">
+            <form method="POST" action="{{ url_for('index') }}" enctype="multipart/form-data" class="tts-form" id="ttsForm">
+                <!-- Quick Demo Presets -->
+                <div class="presets-bar">
+                    <span class="presets-label">Try a quick sample:</span>
+                    <div class="preset-chips">
+                        <button type="button" class="chip-btn" data-accent="en-IN" data-text="Hello everyone! Welcome to our Text-to-Speech Conversion System. This project converts written text into clear, natural spoken audio.">
+                            Project Intro
+                        </button>
+                        <button type="button" class="chip-btn" data-accent="en-US" data-text="Artificial Intelligence and Robotics are transforming how humans interact with machines every single day.">
+                            AI &amp; Robotics (US)
+                        </button>
+                        <button type="button" class="chip-btn" data-accent="en-GB" data-text="Good day! You are listening to a British neural voice generated dynamically using Python and Flask.">
+                            British Demo (UK)
+                        </button>
+                        <button type="button" class="chip-btn" data-accent="hi-IN" data-text="नमस्ते! आपका टेक्स्ट टू स्पीच कन्वर्जन सिस्टम में स्वागत है। अब आप हिंदी में भी स्पष्ट आवाज सुन सकते हैं।">
+                            Hindi Welcome (हिन्दी)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Text Input Area -->
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="text" class="form-label">Input Text</label>
+                        <div class="input-actions">
+                            <label for="textFile" class="mini-btn upload-label" title="Load text from a .txt file">
+                                Upload .txt
+                            </label>
+                            <input type="file" id="textFile" name="text_file" accept=".txt" hidden>
+                            <button type="button" class="mini-btn" id="clearBtn" title="Clear text">Clear</button>
+                        </div>
+                    </div>
+
+                    <textarea
+                        id="text"
+                        name="text"
+                        rows="5"
+                        maxlength="{{ max_length }}"
+                        placeholder="Type or paste your text here, pick a sample above, or upload a .txt file..."
+                        required
+                    >{{ entered_text }}</textarea>
+
+                    <div class="stats-bar">
+                        <span id="wordCount">0 words</span>
+                        <span class="dot-sep">&middot;</span>
+                        <span id="estDuration">~0 sec audio</span>
+                        <span class="spacer"></span>
+                        <span id="charCount">0 / {{ max_length }} chars</span>
+                    </div>
+                </div>
+
+                <!-- Accent & Language Selector -->
+                <div class="form-group">
+                    <span class="form-label">Language &amp; Accent</span>
+                    <div class="accent-grid" role="radiogroup" aria-label="Language and Accent">
+                        {% for code, info in voices.items() %}
+                        <div class="pill-option">
+                            <input
+                                type="radio"
+                                id="accent-{{ code }}"
+                                name="accent"
+                                value="{{ code }}"
+                                {% if selected_accent == code %}checked{% endif %}
+                            >
+                            <label for="accent-{{ code }}" class="pill-label spotlight-card">
+                                <span class="flag-tag">{{ info.flag }}</span>
+                                <span>{{ info.label }}</span>
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Voice Gender + Speed + Pitch Controls -->
+                <div class="controls-grid">
+                    <div class="control-box spotlight-card">
+                        <span class="form-label">Voice Style</span>
+                        <div class="gender-toggle" role="radiogroup" aria-label="Voice Gender">
+                            <div class="pill-option flex-1">
+                                <input type="radio" id="gender-female" name="gender" value="female" {% if selected_gender == 'female' %}checked{% endif %}>
+                                <label for="gender-female" class="pill-label center-pill">Female</label>
+                            </div>
+                            <div class="pill-option flex-1">
+                                <input type="radio" id="gender-male" name="gender" value="male" {% if selected_gender == 'male' %}checked{% endif %}>
+                                <label for="gender-male" class="pill-label center-pill">Male</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="control-box spotlight-card">
+                        <div class="slider-header">
+                            <label for="rateSlider" class="form-label">Speech Speed</label>
+                            <span class="slider-value" id="rateValue">{{ '%+d' % rate_val }}%</span>
+                        </div>
+                        <input type="range" id="rateSlider" name="rate" min="-50" max="50" step="5" value="{{ rate_val }}">
+                        <div class="slider-ticks">
+                            <span>Slower</span>
+                            <span>Normal</span>
+                            <span>Faster</span>
+                        </div>
+                    </div>
+
+                    <div class="control-box spotlight-card">
+                        <div class="slider-header">
+                            <label for="pitchSlider" class="form-label">Voice Pitch</label>
+                            <span class="slider-value" id="pitchValue">{{ '%+d' % pitch_val }}Hz</span>
+                        </div>
+                        <input type="range" id="pitchSlider" name="pitch" min="-20" max="20" step="2" value="{{ pitch_val }}">
+                        <div class="slider-ticks">
+                            <span>Deeper</span>
+                            <span>Default</span>
+                            <span>Higher</span>
+                        </div>
+                    </div>
+                </div>
+
+                {% if error %}
+                <div class="alert alert-error" role="alert">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                <!-- Submit Button with Magnetic + Shimmer Hover -->
+                <button type="submit" class="btn-primary magnetic-btn" id="submitBtn">
+                    <span class="btn-shimmer" aria-hidden="true"></span>
+                    <span class="btn-text">Convert to Speech</span>
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                </button>
+            </form>
+
+            <!-- Generated Audio Output -->
+            {% if audio_url %}
+            <section class="audio-section spotlight-card" aria-label="Generated Audio Playback">
+                <div class="audio-top-row">
+                    <div class="audio-title-group">
+                        <div class="equalizer" id="equalizer" aria-hidden="true">
+                            <span></span><span></span><span></span><span></span><span></span>
+                        </div>
+                        <div>
+                            <h2>Generated Speech</h2>
+                            <p class="voice-meta">
+                                {{ selected_accent_label }} &middot; {{ selected_gender|capitalize }}
+                                {% if generation_time %} &middot; Generated in {{ generation_time }}s{% endif %}
+                            </p>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('download_audio', filename=audio_filename) }}" class="btn-download">
+                        Download MP3
+                    </a>
+                </div>
+
+                <audio id="audioPlayer" controls autoplay>
+                    <source src="{{ audio_url }}" type="audio/mpeg">
+                    Your browser does not support the HTML5 audio element.
+                </audio>
+            </section>
+            {% endif %}
+        </section>
+
+        <footer class="footer">
+            <p>Text-to-Speech Conversion System &middot; Summer Internship&ndash;I Project &middot; CEC, CGC Landran</p>
+        </footer>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
